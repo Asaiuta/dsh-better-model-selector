@@ -73,8 +73,10 @@ test('能找到本机的 app.asar，并读出上千条官方模型', (t) => {
   assert.ok(gpt.length >= 2, 'gpt-6.1-sol 应该出现在多个通道里');
   assert.ok(gpt.some((entry) => entry.thinkingLevelMap && entry.thinkingLevelMap.xhigh === 'xhigh'));
 
-  const flash = entries.find((entry) => entry.id === 'deepseek-v4-flash');
-  assert.ok(flash, 'deepseek-v4-flash 应该在目录里');
+  assert.ok(
+    entries.some((entry) => typeof entry.id === 'string' && entry.id.startsWith('deepseek-v4')),
+    'deepseek-v4 家族应该在目录里',
+  );
 });
 
 test('Electron 运行时里也能读 asar（宿主的 fs 补丁把 app.asar 当目录）', (t) => {

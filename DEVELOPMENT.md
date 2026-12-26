@@ -76,57 +76,60 @@
 | 3 | 家族回退（同族同版本、且族内多数签名一致） | `deepseek-v4.1-flash-1017` → 借 `deepseek-v4.1-flash` |
 | 4 | 都不中 | 保持原样，日志点名 |
 
-## 界面：模型面板的第三、四行
+## 界面：模型面板的两行（0.3.0 官方扩展点）
 
-宿主的根面板本来是两行：**模型** / **推理等级**（`model-selection-client.js` 里两格
-`button.cell[role="menuitem"]` 硬编码在 JSX，没有任何座位能往里加第三格）。
-所以插件挂在**模型选择器自己声明、自己渲染**的标题座位
-`conversation.input.model.label`（`kind: single`、`inline: true`、scope `session`），
-在 `menu` 那一路往上爬两层拿到面板容器，把「上下文长度」「视觉」两行 `createPortal` 到末尾：
+0.3.0 的模型选择器把扩展点拆成两个（`dsh-client-ui-model-selection/src/client/slots.ts`）：
+
+| 槽位 | 类型 | 插件注册什么 |
+|---|---|---|
+| `conversation.input.model.options` | `list` | 根面板末尾两行：`button[role="menuitem"]`，带 `data-model-menu-pane` |
+| `conversation.input.model.pane` | `keyed` | 点开后的整页选项：两个 key 各一项，`button[role="menuitemradio"]` |
+
+根面板本来是「模型 / 推理等级」两行，现在末尾多两行；点任意一行由宿主把面板整页换成插件贡献的 detail pane：
 
 ```
-MenuSurface(role=group)        ← findRowHost() 往上两层
-├─ button.cell「模型」          ← 座位在它的 .cellValue 里面
+根面板（role=menu）
+├─ button.cell「模型」
 ├─ button.cell「推理等级」
-└─ span.ec-row-slot            ← 插件 portal 进来的外壳
-   ├─ button.ec-row[data-row-id=window]「上下文长度」
-   └─ button.ec-row[data-row-id=vision]「视觉」      ← 展开后整壳换成那一项的选项页
+├─ button.ec-row[role=menuitem][data-model-menu-pane=…/context-window]「上下文长度    1.1M ›」
+└─ button.ec-row[role=menuitem][data-model-menu-pane=…/vision]        「视觉          默认 ›」
+        点击 → 宿主 openPane({ key, title })
+                 ↓ 整页替换（宿主 pane.kind === 'detail'）
+detail pane（role=group，aria-label=title）
+└─ button.ec-option[role=menuitemradio]  默认 / 1050000 / 262K / …（当前值 aria-checked + autoFocus）
 ```
 
-点其中一行会发生什么，**照搬宿主的「推理等级」**（`drill("effort")` → `setPane("effort")`，
-见 `model-selection-client.js:1346` / `:1687`）：同一面板里**整页替换**，不是在面板上叠一层浮层。
-组件里的状态是 `page`：`null`（root 页）/ `"window"` / `"vision"`，两行共用同一套换页、Escape、焦点逻辑。
+- **不再占 `conversation.input.model.label`**：0.3.0 明确它是 non-interactive inline 标签，
+  选择器控件归宿主管；占了它还会把官方 `model.badge` 顶掉。模型名与 badge 交还宿主。
+- **当前模型从会话目录来**：通过 `ctx.inject(['slots', 'modelDirectories'], …)` 拿
+  `modelDirectories.directoryFor(sessionId).store`，与模型选择器、`/model` 面板共用同一份快照
+  （`current.provider` / `current.model`）；设置视图由插件的共享 `createView` 提供，`describe()` 只读一次。
+- **根行键盘可达性由宿主负责**：`moveFocus` 与 Tab 只找
+  `button[role="menuitem"|"menuitemradio"|"switch"]`，所以根行必须是 `role="menuitem"` 的 button；
+  不要自造别的可点元素。选项页必须是 `role="menuitemradio"`。
+- **焦点归还**：宿主在 Escape 从 detail pane 退回 root 时，按 `data-model-menu-pane`
+  找根行还焦点（`ModelSelect.tsx` 的 `paneFocus` 效果），所以这个属性必须等于注册 pane 的 key。
+- **detail pane 自己放初始焦点**：当前值那一项带 `autoFocus`（禁用时不带）；Escape、Tab、
+  上下键全部交给宿主处理，插件不挂 `onKeyDown`，也不截手势或冒泡。
+- **成功 / 失败**：写入成功调 `controls.dismiss()`（和宿主选模型 / 推理等级后关菜单一致）并
+  `view.refresh()`；失败调 `controls.reportFailure(...)` 走宿主持久 toast（不 `dismiss`，留在选项页，
+  选项恢复可点）。`controls.locked` 为真时禁用全部控件。
+- **注册失败不拖垮宿主**：`registerInto` 捕获注册冲突、回滚已注册项，只写日志。
 
-| | 收起（root 页） | 展开（选项页） |
-|---|---|---|
-| 面板里有什么 | 模型 / 推理等级 / 上下文长度 / 视觉 四行 | 只剩被点开那一项的选项 |
-| 插件的两行 | `.ec-row`（照抄 `.cell`） | **全部退场** |
-| 选项行 | — | `.ec-option`（照抄 `.option`） |
-| Escape | 宿主关面板 | **退一级**：收回 root 页（宿主 `back()` 同义） |
-| 上下键 | 在插件两行之间走；走到头不拦，交还宿主 | 在选项间循环 |
-
-换页不是我们的 state：`pane` 是宿主的。插件只给面板加一个 `ec-paging` 类，
-CSS `.ec-paging > [role="menuitem"]{display:none}` 把 root 页那两格藏掉——
-**收起或卸载时一定摘掉**，否则面板再打开就永远只剩选项。
-
-| `placement` | 位置 | 渲染成什么 |
-|---|---|---|
-| `trigger` | 收起的那个按钮 | 只有模型名 |
-| `menu` | 根面板「模型」那一格 | 模型名（填满这一格），外加第三、四行 |
-| `option` | 模型列表的每一行 | 只有模型名——那一行的点击是「选这个模型」，不该挂第二个控件 |
+### 行与选项的样式
 
 | 项 | 说明 |
 |---|---|
-| 行样式 | 收起那一行逐条照抄 `.cell`：`height:34px` / `padding:0 8px` / `gap:6px` / `13-20px` / `--dsw-radius-md`；值用 `--dsw-alias-label-tertiary`、箭头用 `--dsw-alias-menu-icon` |
-| 选项样式 | 逐条照抄 `.option`：`min-height:34px` / `padding:5px 7px` / `optionCopy > modelName` / 右端 `.check` 14px；`busy` 时 `disabled` |
+| 根行样式 | 逐条照抄宿主 `.cell`：`height:34px` / `padding:0 8px` / `gap:6px` / `13-20px` / `--dsw-radius-md`；值 `--dsw-alias-label-tertiary`，箭头同色（`IconChevronRightOutlineRegular`） |
+| 选项样式 | 逐条照抄 `.option` / `.optionCopy` / `.modelName` / `.check`：`min-height:34px` / `padding:5px 7px` / 右端 14px 勾；`busy` 时 `disabled` |
 | 选项 | 默认 / 262K / 524K / 1M / 2.1M —— **低于 262K 不列**：那是 dsh 自己的默认窗口以下，调小没有意义 |
 | 写入 | 只改**这一个模型**的 `models.<i>.contextWindow`；`maxTokens` 仅在超过所选窗口时跟着压 |
 | 「默认」 | 两个字段都 unset，回到 dsh 的默认窗口（`defaultContextWindow` 是可配置的，所以不写死具体值） |
 | 生效 | 立即写官方 settings 文档（`llm-pi-ai` 命名空间），带 revision 校验，无需重启 |
-| 不可写时 | **不渲染控件**，只留一行纯文本 + `title` 说明原因（用户配置层没有该模型的 `models` 数组，或整份设置只读） |
-| 写入失败 | 错误行留在选项页末尾（`.ec-note`），不静默吞掉；失败**不收起**，否则错误跟着选项一起没了；换页时清掉，不跟到另一项的选项页 |
-| 焦点 | 展开后落在第一个选项上，收起后回到刚才点开的那一行（按 `data-row-id` 找；宿主 drill 后也是把焦点交给新页第一个 item） |
-| 退路 | 认不出面板容器时只回退成「名字 + 窗口灰字」，视觉不进退路——两个「默认」并排只会让人看不懂 |
+| 不可写时 | 根行渲染为 disabled 按钮：**不挂点击、不画箭头**，原因进 `title`（用户配置层没有该模型、或整份设置只读） |
+| 写入失败 | 错误走宿主 `reportFailure` toast；失败**不收起**，留在选项页；成功后 `dismiss` 收起菜单 |
+| 焦点 | 根行与选项的键盘导航、Escape/Tab 退页全归宿主管；选项页初始焦点由当前值 `autoFocus` |
+| 退路 | 设置读不出来或还没有当前模型时，根行禁用并显示 `—`；不画可点的死控件 |
 
 ### 「视觉」这一行
 
@@ -156,47 +159,19 @@ input: declaredInput(entry.input) ?? base?.input ?? [...request.defaultInput]
 - **非梯子上的值会原样多列一行**（比如之前用 `--capacity catalog` 补进来的 `1050000` → `1.1M`），
   选它写回去的还是 `1050000`，不四舍五入。
 
-占了这个座位以后，`renderSlot(..., { fallback: model.name })` 的兜底**不再生效**，
-所以模型名由本插件画出来。设置读不出来、模型对不上、认不下面板容器，都只降级成
-「名字 [+ 一行灰字]」，绝不让名字消失，也绝不画一个点不动的置灰控件。
+### 几个容易踩的坑
 
-### 为什么 portal，而不是并排再加一格
-
-| 座位 | 类型 | 能不能用 |
-|---|---|---|
-| `conversation.input.model` | `single` | 内置选择器占着，抢了等于把整个选择器重写一遍 |
-| `conversation.input.right` | `list` | 能共存，但那是「并排第二个控件」，不是增强 |
-| `conversation.input.model.label` | `single` / `inline` | 选择器自己声明、自己调 `renderSlot`，位置就在模型名旁边 |
-
-`single` 座位只容一个占位者（同优先级会抛错），所以这是"接进那个选择器"而不是"再造一个"。
-座位已经被别人占了的话，宿主给的规则是**最低优先级那条渲染**，所以本插件会退到 `priority: -1`
-顶上去（模型名本来就是我们画的，少它只是少个上下文开关），并在日志里点名占位者是谁，不静默盖掉。
-
-六个坑，都在代码里挡掉了：
-
-- **手势会"穿越"到宿主那一格**：座位长在「模型」那一格**里面**
-  （`button.cell[role=menuitem]` → `.cellValue` → `span[data-provider-id]` → 座位），
-  而 React 的合成事件沿**组件树**冒泡、不沿 DOM 树。所以第三行哪怕 portal 到了面板末尾，
-  点它还是会把事件送回那一格的 `onClick: drill("model")`，面板直接跳进模型列表——
-  表现就是"点上下文长度，进了模型选择"。拦截挂在**第三行自己的外壳**（`span.ec-row-slot`）上，
-  **不能挂在座位那一层**：那一层里写着模型名，挂了连「点模型名进模型列表」都会被吃掉
-  （宿主是整格可点，点文字、点空白、点箭头都算）。
-- **Escape 的语义**：宿主 `onRootKeyDown` 在非 root 页按 Escape 是 `back()`
-  （退一级回到 root），只有 root 页才关面板。所以选项页里我们自己接住 Escape 并
-  `stopPropagation`，否则会直接关掉整个面板，比宿主"更狠"。
-- **点外关闭**：宿主 `closeOutside` 听在 `document` 的 `mousedown` 上，外壳那层 `stopPropagation`
-  顺带拦住它——点自己的行和选项不会关掉面板。**注意别用 `document` 捕获阶段去拦**：
-  React 18 的监听器挂在根容器上，在 `document` 上截断会让 React 根本收不到事件。
-- **认不出容器就不塞**：容器不是 `role=group|menu` 就退回行内「名字 + 灰字」，
-  宁可少一行，也不往 `body` 上挂一块悬空的残片。
-- **容器要在 commit 阶段就拿到**：用 `useEffect` 取容器会晚一帧——宿主先按「模型 / 推理等级」
-  两行量好位置、摆上面板，第三行才挂进去，于是"菜单先出现在别处，再跳到正确位置"。
-  改用 ref 回调（`span.ec-label` 上的 `ref`）在 commit 里 `setHost`，同一个绘制周期里
-  第三行就已经在面板里，宿主量到的高度是对的。
-- **`settings/mutate` 的 `ops[].path` 每一项都必须是字符串**：它的 strict codec 是
-  `{ op: "set"|"unset", path: string[], value? }`，模型下标写成 `number` 会被 typert 的
-  boundary validation 打回（`wire field "ops" failed boundary validation`），
-  所以下标是 `String(index)`，不是 `index`。
+- **`options` 是 `list`、`pane` 是 `keyed`**：list 要 `id`（+ `order`），keyed 要 `key`；写错字段
+  宿主的寄存器会在注册时抛错。两者都通过 `scope.slots.inject(slotName, callback)` 等模型选择器先声明。
+- **注册在 `modelDirectories` 就绪之后**：`ctx.inject(['slots', 'modelDirectories'], …)`，注入工厂的
+  第一个参数就是框架传进来的 `sessionId`；`directoryFor(sessionId).store` 不能在 `apply` 时提前取。
+- **不要让 pane 自己拦 Escape / Tab / 方向键**：宿主 `onRootKeyDown` 统一处理（Escape 退一级回
+  根面板、再按一次关面板；Tab 关菜单；上下键在 `menuitemradio` 间走）和焦点归还。
+- **写操作的 path 每一项都是字符串**：`settings/mutate` 的 ops 是 strict codec：`{op, path: string[], value?}`，
+  模型下标写 `String(index)`，写 number 会被 typert 的 boundary validation 打回
+  （`wire field "ops" failed boundary validation`）。
+- **共享视图**：`createView` 的 `describe()` 只读一次、四个注册共享同一份快照；`settings/document-updated`
+  事件只对 `llm-pi-ai` 刷新，写入成功后也会 `refresh()`。
 
 ### 档位为什么不动
 

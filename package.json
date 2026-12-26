@@ -1,6 +1,6 @@
 {
   "name": "dsh-better-model-selector",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "author": "Asaiuta",
   "repository": {
@@ -11,7 +11,7 @@
     "url": "https://github.com/Asaiuta/dsh-better-model-selector/issues"
   },
   "homepage": "https://github.com/Asaiuta/dsh-better-model-selector#readme",
-  "description": "Per-model reasoning efforts and a context-length switcher for the DSH model selector, aligned with the built-in official pi-ai catalog. No endpoint probing, no network requests.",
+  "description": "Per-model reasoning efforts, context-window and image-input controls for the DSH model selector, aligned with the built-in official pi-ai catalog. No endpoint probing, no network requests.",
   "type": "module",
   "main": "lib/index.mjs",
   "exports": {
@@ -32,7 +32,8 @@
     "DEVELOPMENT.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.3.0-rc.3 <0.4.0"
   },
   "scripts": {
     "test": "node --test",

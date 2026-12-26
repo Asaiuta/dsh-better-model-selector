@@ -49,7 +49,7 @@
 
 几条使用上的约定：
 
-- **选中立即生效**，不用重启，下一次请求就按新配置算。
+- **选中后菜单收起**，不用重启，下一次请求就按新配置算（和选模型 / 推理等级一致）。
 - **只改当前这一个模型**。同一个网关下的其他模型不动；只有 `maxTokens` 超过你选的窗口时，它才会跟着降下来。
 - **按 `Esc` 退一级**：选项页回到根面板，再按一次才关面板。
 
@@ -68,6 +68,9 @@ pnpm add git+https://github.com/Asaiuta/dsh-better-model-selector.git
 > 本插件**没有发布到 npm**：`dsh-better-model-selector` 这个名字在 npm 上已经属于另一个
 > 同领域但实现不同的插件（[Khellendros97/dsh-better-model-selector](https://github.com/Khellendros97/dsh-better-model-selector)），
 > 所以只从 GitHub 装。
+>
+> 需要 DSH **0.3.0-rc.3 及以上**：界面两行用的是 0.3.0 的
+> `conversation.input.model.options` / `conversation.input.model.pane` 扩展点。
 
 装好之后日志里会有这么几行，可以拿来确认它在干活：
 
