@@ -1,6 +1,6 @@
 {
   "name": "dsh-better-model-selector",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": false,
   "author": "Asaiuta",
   "repository": {
@@ -33,7 +33,7 @@
   ],
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.3.0-rc.3 <0.4.0"
+    "dsh": ">=0.4.0-rc.1 <0.5.0"
   },
   "scripts": {
     "test": "node --test",

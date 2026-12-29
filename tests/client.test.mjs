@@ -169,7 +169,7 @@ const NOOP_SETTINGS = { mutate: async () => ({ ok: true }) };
 test('模块声明与导出面', () => {
   assert.equal(declaration.id, 'dsh-better-model-selector');
   assert.equal(typeof exports.apply, 'function');
-  assert.deepEqual(plain(exports.inject), ['slots', 'locale', 'remote', 'remote.settings'], 'locale 是字典服务的依赖');
+  assert.deepEqual(plain(exports.inject), ['slots', 'locale', 'remote', 'remote:settings'], 'locale 是字典服务的依赖');
   assert.equal(OPTIONS_SEAT, 'conversation.input.model.options');
   assert.equal(PANE_SEAT, 'conversation.input.model.pane');
   assert.notEqual(PANE_WINDOW, PANE_VISION);

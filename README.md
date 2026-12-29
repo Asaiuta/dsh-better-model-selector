@@ -56,14 +56,14 @@
 ## 安装
 
 ```sh
-dsh plugin --profile desktop add https://github.com/Asaiuta/dsh-better-model-selector/releases/download/v0.2.1/dsh-better-model-selector-0.2.1.tgz
+dsh plugin --profile desktop add https://github.com/Asaiuta/dsh-better-model-selector/releases/download/v0.2.2/dsh-better-model-selector-0.2.2.tgz
 ```
 
 不用 CLI 就手工装进 profile：
 
 ```sh
 cd ~/.dsh/profiles/desktop
-pnpm add https://github.com/Asaiuta/dsh-better-model-selector/releases/download/v0.2.1/dsh-better-model-selector-0.2.1.tgz
+pnpm add https://github.com/Asaiuta/dsh-better-model-selector/releases/download/v0.2.2/dsh-better-model-selector-0.2.2.tgz
 # 然后在 package.json 的 dsh.profile.bundles 里加上 "dsh-better-model-selector"
 # 重启 DSH
 ```
@@ -75,8 +75,9 @@ pnpm add https://github.com/Asaiuta/dsh-better-model-selector/releases/download/
 > 同领域但实现不同的插件（[Khellendros97/dsh-better-model-selector](https://github.com/Khellendros97/dsh-better-model-selector)），
 > 所以只从 GitHub 装。
 >
-> 需要 DSH **0.3.0-rc.3 及以上**：界面两行用的是 0.3.0 的
-> `conversation.input.model.options` / `conversation.input.model.pane` 扩展点。
+> 需要 DSH **0.4.0-rc.1 及以上（0.4.x）**：界面两行用的是
+> `conversation.input.model.options` / `conversation.input.model.pane` 扩展点，
+> 设置服务键使用 0.4 的 `remote:settings` 写法。
 
 装好之后日志里会有这么几行，可以拿来确认它在干活：
 
